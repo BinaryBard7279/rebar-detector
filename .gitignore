@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+raw_repo/
+dataset/
+runs/
+weights/yolo26n.pt
+weights/best.pt
