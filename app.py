@@ -4,7 +4,9 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 import numpy as np
 import onnxruntime as ort
 from PIL import Image, ImageDraw, ImageOps
@@ -13,7 +15,7 @@ import uvicorn
 APP_DIR = Path(__file__).resolve().parent
 MODEL_PATH = APP_DIR / "weights" / "best.onnx"
 
-# Теоретическая масса 1 метра арматуры по ГОСТ 34028-2016 (диаметр мм -> кг/м)
+# ГОСТ 34028-2016
 GOST_WEIGHT_KG_PER_METER = {
     6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888,
     14: 1.208, 16: 1.578, 18: 1.998, 20: 2.466,
@@ -24,7 +26,8 @@ session = ort.InferenceSession(str(MODEL_PATH), providers=["CPUExecutionProvider
 input_name = session.get_inputs()[0].name
 input_size = int(session.get_inputs()[0].shape[2])
 
-app = FastAPI(title="Детектирование и учёт арматуры по ГОСТ 34028-2016")
+app = FastAPI(title="Детектирование и учёт арматуры по ГОСТ 34028-2016", docs_url=None)
+app.mount("/swagger", StaticFiles(directory=APP_DIR / "templates" / "swagger"), name="swagger")
 
 
 def make_input(photo):
@@ -99,6 +102,16 @@ def run_model(photo, threshold):
 @app.get("/")
 def index():
     return FileResponse(APP_DIR / "templates" / "index.html")
+
+
+@app.get("/docs", include_in_schema=False)
+def docs():
+    return get_swagger_ui_html(
+        openapi_url="/openapi.json",
+        title=f"{app.title} — API",
+        swagger_js_url="/swagger/swagger-ui-bundle.js",
+        swagger_css_url="/swagger/swagger-ui.css",
+    )
 
 
 @app.post("/detect")
